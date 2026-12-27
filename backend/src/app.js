@@ -95,7 +95,7 @@ app.use((err, req, res, next) => {
         if (err.code === 'LIMIT_FILE_SIZE') {
             return res.status(400).json({ 
                 success: false,
-                message: 'File too large. Maximum upload size is 500KB' 
+                message: 'File too large. Please upload a file within your allowed size limit.' 
             });
         }
         return res.status(400).json({ 

@@ -210,9 +210,9 @@ exports.updateUser = async (req, res) => {
       // Validate file size limit (should be in bytes, min 0.1MB, max 100MB)
       const minSize = 0.1 * 1024 * 1024; // 0.1 MB in bytes
       const maxSize = 100 * 1024 * 1024; // 100 MB in bytes
-      const sizeLimit = parseInt(fileSizeLimit);
+      const sizeLimit = parseInt(fileSizeLimit, 10);
       
-      if (sizeLimit < minSize || sizeLimit > maxSize) {
+      if (!Number.isFinite(sizeLimit) || sizeLimit < minSize || sizeLimit > maxSize) {
         return res.status(400).json({
           success: false,
           message: `File size limit must be between ${(minSize / (1024 * 1024)).toFixed(1)}MB and ${(maxSize / (1024 * 1024)).toFixed(0)}MB`,
@@ -906,11 +906,25 @@ exports.getSettings = async (req, res) => {
 exports.updateSetting = async (req, res) => {
   try {
     const { key } = req.params;
-    const { value, description } = req.body;
+    let { value, description } = req.body;
+    const updateData = { value, description };
+
+    if (key === 'default_file_size_limit_mb') {
+      const limitMB = Number(value);
+      if (!Number.isFinite(limitMB) || limitMB < 0.1 || limitMB > 100) {
+        return res.status(400).json({
+          success: false,
+          message: "Default file upload limit must be between 0.1MB and 100MB",
+        });
+      }
+      updateData.value = limitMB;
+      updateData.category = 'storage';
+      updateData.description = description || 'Default file upload size limit in MB for users without a custom limit';
+    }
 
     const setting = await AdminSettings.findOneAndUpdate(
       { key },
-      { value, description },
+      updateData,
       { upsert: true, new: true }
     );
 

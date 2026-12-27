@@ -7,6 +7,7 @@ const {
     downloadFile,
     deleteFile, 
     getFiles,
+    getFileLimits,
     validateFile,
     updateFileContent,
 } = require("../../controllers/v1/fileController");
@@ -25,6 +26,7 @@ router.use(authenticateUser());
 
 // File management (independent from documents)
 router.get("/", activityLogger('file_get', 'file'), getFiles); // Get all files for user
+router.get("/limits", getFileLimits); // Get effective upload size limit
 router.post("/", validateFile, memoryStorage.single("file"), activityLogger('file_upload', 'file'), uploadFile); // Upload file (no document required)
 router.get("/:fileId", activityLogger('file_download', 'file'), downloadFile); // Download / stream file
 router.put("/:fileId/content", activityLogger('file_edit', 'file'), updateFileContent); // Update file content (local_disk text files)

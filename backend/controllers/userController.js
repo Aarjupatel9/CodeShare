@@ -4,10 +4,6 @@ const mongoose = require("mongoose");
 const logger = require("../utils/loggerUtility");
 
 
-var max_file_size = process.env.MAX_FILE_SIZE;
-var allowed_for_slug = process.env.ALLOW_FILE_LIMIT;
-
-
 exports.getData = async function (req, res) {
   try {
     const { slug, flag, time, userId } = req.body;

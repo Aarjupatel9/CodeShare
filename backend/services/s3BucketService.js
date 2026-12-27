@@ -8,7 +8,10 @@ const BUCKET_NAME = process.env.AWS_BUCKET_NAME;
 const region = process.env.AWS_BUCKET_REGION;
 const accessKeyId = process.env.AWS_ACCESS_KEY;
 const secretAccessKey = process.env.AWS_SECRET_KEY;
-var max_file_size = process.env.MAX_FILE_SIZE
+const parsedMaxFileSize = Number(process.env.MAX_FILE_SIZE);
+const max_file_size = Number.isFinite(parsedMaxFileSize) && parsedMaxFileSize > 0
+  ? parsedMaxFileSize
+  : 10 * 1024 * 1024;
 
 
 const s3 = new AWS.S3({
