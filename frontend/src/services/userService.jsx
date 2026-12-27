@@ -1,5 +1,6 @@
 import { handleRejectResponse } from './systemService'
 import { getBackendUrl } from '../hooks/useConfig'
+import { parseApiResponse, formatFetchError } from '../utils/parseApiResponse'
 
 const getBackendURL = () => getBackendUrl()
 
@@ -26,9 +27,7 @@ class UserService {
       }
       if (!user) {
         fetch(getBackendURL() + '/api/data/getData', fetchPostOptions)
-          .then((response) => {
-            return response.json()
-          })
+          .then((response) => parseApiResponse(response))
           .then((res) => {
             if (res) {
               resolve(res)
@@ -38,13 +37,11 @@ class UserService {
           })
           .catch((e) => {
             console.error('error : ', e)
-            reject(e.toString())
+            reject(formatFetchError(e))
           })
       } else {
         fetch(getBackendURL() + '/api/data/p/getData', fetchPostOptions)
-          .then((response) => {
-            return response.json()
-          })
+          .then((response) => parseApiResponse(response))
           .then((res) => {
             if (!res.success) {
               handleRejectResponse(res.message)
@@ -56,9 +53,10 @@ class UserService {
             }
           })
           .catch((e) => {
+            const msg = formatFetchError(e)
             console.error('error : ', e)
-            handleRejectResponse(e.toString())
-            reject(e.toString())
+            handleRejectResponse(msg)
+            reject(msg)
           })
       }
     })
@@ -79,9 +77,7 @@ class UserService {
       }
       if (!data.owner) {
         fetch(getBackendURL() + '/api/data/saveData/', fetchPostOptions)
-          .then((response) => {
-            return response.json()
-          })
+          .then((response) => parseApiResponse(response))
           .then((res) => {
             if (res.success) {
               resolve(res)
@@ -91,13 +87,11 @@ class UserService {
           })
           .catch((e) => {
             console.error('error : ', e)
-            reject(e.toString())
+            reject(formatFetchError(e))
           })
       } else {
         fetch(getBackendURL() + '/api/data/p/saveData/', fetchPostOptions)
-          .then((response) => {
-            return response.json()
-          })
+          .then((response) => parseApiResponse(response))
           .then((res) => {
             if (res.success) {
               resolve(res)
@@ -107,9 +101,10 @@ class UserService {
             }
           })
           .catch((e) => {
+            const msg = formatFetchError(e)
             console.error('error : ', e)
-            handleRejectResponse(e.toString())
-            reject(e.toString())
+            handleRejectResponse(msg)
+            reject(msg)
           })
       }
     })
@@ -133,9 +128,7 @@ class UserService {
       }
 
       fetch(getBackendURL() + '/api/data/p/removePage', fetchPostOptions)
-        .then((response) => {
-          return response.json()
-        })
+        .then((response) => parseApiResponse(response))
         .then((res) => {
           if (res.success) {
             resolve(res)
@@ -145,9 +138,10 @@ class UserService {
           }
         })
         .catch((e) => {
+          const msg = formatFetchError(e)
           console.error('error : ', e)
-          handleRejectResponse(e.toString())
-          reject(e.toString())
+          handleRejectResponse(msg)
+          reject(msg)
         })
     })
   }
