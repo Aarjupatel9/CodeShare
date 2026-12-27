@@ -5,9 +5,6 @@ const logger = require("../../utils/loggerUtility");
 
 const ObjectId = mongoose.Types.ObjectId;
 
-const max_file_size = process.env.MAX_FILE_SIZE;
-const allowed_for_slug = process.env.ALLOW_FILE_LIMIT;
-
 /**
  * Get document by ID or slug
  * GET /api/v1/documents/public/:slug (public)

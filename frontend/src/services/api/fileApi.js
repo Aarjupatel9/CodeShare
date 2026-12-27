@@ -19,6 +19,18 @@ class FileApi {
   }
 
   /**
+   * Get effective file upload limits for current user
+   */
+  async getLimits() {
+    try {
+      const response = await apiClient.get('/api/v1/files/limits');
+      return response;
+    } catch (error) {
+      throw this.handleError(error);
+    }
+  }
+
+  /**
    * Upload file (independent from documents)
    */
   async uploadFile(formData) {

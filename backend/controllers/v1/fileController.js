@@ -1,11 +1,71 @@
 const FileModel = require("../../models/fileModels");
 const UserModel = require("../../models/userModels");
+const AdminSettings = require("../../models/adminModels");
 const googleDriveService = require("../../services/googleDriveService");
 const localStorageService = require("../../services/localStorageService");
 const logger = require("../../utils/loggerUtility");
 const fs = require('fs');
 const path = require('path');
 const mongoose = require('mongoose');
+
+const DEFAULT_FILE_SIZE_LIMIT_BYTES = 1 * 1024 * 1024; // 1MB fallback
+
+async function getDefaultFileSizeLimitBytes() {
+  try {
+    const setting = await AdminSettings.findOne({ key: 'default_file_size_limit_mb' }).lean();
+    const limitMB = setting ? Number(setting.value) : NaN;
+    if (Number.isFinite(limitMB) && limitMB >= 0.1 && limitMB <= 100) {
+      return Math.round(limitMB * 1024 * 1024);
+    }
+  } catch (err) {
+    logger.logError?.(err, null, {
+      controller: 'fileController',
+      function: 'getDefaultFileSizeLimitBytes',
+      resourceType: 'settings',
+    });
+  }
+  return DEFAULT_FILE_SIZE_LIMIT_BYTES;
+}
+
+/**
+ * Get effective file upload limits for authenticated user
+ * GET /api/v1/files/limits
+ */
+exports.getFileLimits = async (req, res) => {
+  try {
+    const user = req.user;
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication required",
+      });
+    }
+
+    const defaultLimitBytes = await getDefaultFileSizeLimitBytes();
+    const effectiveLimitBytes = user.fileSizeLimit || defaultLimitBytes;
+
+    res.status(200).json({
+      success: true,
+      data: {
+        defaultFileSizeLimitBytes: defaultLimitBytes,
+        defaultFileSizeLimitMB: Number((defaultLimitBytes / (1024 * 1024)).toFixed(1)),
+        effectiveLimitBytes,
+        effectiveLimitMB: Number((effectiveLimitBytes / (1024 * 1024)).toFixed(1)),
+      },
+    });
+  } catch (error) {
+    logger.logError(error, req, {
+      controller: 'fileController',
+      function: 'getFileLimits',
+      resourceType: 'file',
+      context: { userId: req?.user?._id }
+    });
+    res.status(500).json({
+      success: false,
+      message: "Internal server error: " + error.message,
+    });
+  }
+};
 
 /**
  * ========================================
@@ -61,7 +121,14 @@ exports.getFiles = async (req, res) => {
 exports.validateFile = async (req, res, next) => {
   try {
     const user = req.user;
-    const fileSize = req.headers.filesize ? parseInt(req.headers.filesize) : null;
+    const rawFileSize = req.headers.filesize;
+    const fileSize = rawFileSize !== undefined && rawFileSize !== '' ? Number(rawFileSize) : null;
+    if (fileSize !== null && (!Number.isFinite(fileSize) || fileSize < 0)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid file size header",
+      });
+    }
 
     if (!user) {
       return res.status(401).json({
@@ -89,12 +156,12 @@ exports.validateFile = async (req, res, next) => {
       });
     }
 
-    // Get user's file size limit (default 1MB if not set)
-    const userFileSizeLimit = user.fileSizeLimit || (1 * 1024 * 1024); // Default 1MB
+    // Get user's file size limit (falls back to admin-configured global default, then 1MB)
+    const userFileSizeLimit = user.fileSizeLimit || await getDefaultFileSizeLimitBytes();
     
     // Allow special users to bypass limit (for backward compatibility)
     const allowed_for_slug = process.env.ALLOW_FILE_LIMIT;
-    const bypassLimit = user.email?.includes(allowed_for_slug) || false;
+    const bypassLimit = Boolean(allowed_for_slug && user.email?.includes(allowed_for_slug));
 
     if (fileSize && fileSize > userFileSizeLimit && !bypassLimit) {
       const limitMB = (userFileSizeLimit / (1024 * 1024)).toFixed(1);
@@ -177,9 +244,9 @@ exports.uploadFile = async (req, res) => {
     }
 
     // Double-check file size against user's limit (already validated in validateFile, but extra safety)
-    const userFileSizeLimit = user.fileSizeLimit || (1 * 1024 * 1024); // Default 1MB
+    const userFileSizeLimit = user.fileSizeLimit || await getDefaultFileSizeLimitBytes();
     const allowed_for_slug = process.env.ALLOW_FILE_LIMIT;
-    const bypassLimit = user.email?.includes(allowed_for_slug) || false;
+    const bypassLimit = Boolean(allowed_for_slug && user.email?.includes(allowed_for_slug));
     
     if (req.file.size > userFileSizeLimit && !bypassLimit) {
       const limitMB = (userFileSizeLimit / (1024 * 1024)).toFixed(1);

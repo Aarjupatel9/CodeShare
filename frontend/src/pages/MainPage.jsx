@@ -630,13 +630,21 @@ export default function MainPage(props) {
       return false;
     }
 
-    // Get user's file size limit (default 1MB if not set)
-    const userFileSizeLimit = currUser.fileSizeLimit || (1 * 1024 * 1024); // Default 1MB
+    // Get user's file size limit (falls back to admin-configured global default, then 1MB)
+    let userFileSizeLimit = currUser.fileSizeLimit;
+    if (!userFileSizeLimit) {
+      try {
+        const limitsResponse = await fileApi.getLimits();
+        userFileSizeLimit = limitsResponse?.data?.effectiveLimitBytes || (1 * 1024 * 1024);
+      } catch (err) {
+        userFileSizeLimit = 1 * 1024 * 1024; // Fallback 1MB
+      }
+    }
     const maxFileSizeMB = (userFileSizeLimit / (1024 * 1024)).toFixed(1);
     
     // Allow special users to bypass limit
     const allowedEmail = process.env.REACT_APP_ALLOW_FILE_LIMIT || '';
-    const bypassLimit = currUser.email?.includes(allowedEmail) || currUser.email?.includes("aarju");
+    const bypassLimit = Boolean((allowedEmail && currUser.email?.includes(allowedEmail)) || currUser.email?.includes("aarju"));
     
     if (file.size > userFileSizeLimit && !bypassLimit) {
       toast.error(`File size exceeds your limit of ${maxFileSizeMB}MB`);
