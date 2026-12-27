@@ -5,6 +5,7 @@
 
 import toast from 'react-hot-toast';
 import { preloadConfig, getBackendUrl, getBackendSocketUrl } from '../../hooks/useConfig';
+import { parseApiResponse, formatFetchError } from '../../utils/parseApiResponse';
 
 class ApiClient {
   constructor() {
@@ -77,7 +78,14 @@ class ApiClient {
 
     try {
       const response = await fetch(url, fetchOptions);
-      if (response.status === 401 || response.status === 403) {
+      const isAuthAction =
+        endpoint.includes('/auth/login') ||
+        endpoint.includes('/auth/register') ||
+        endpoint.includes('/auth/generate-reset-password-link') ||
+        endpoint.includes('/auth/reset-password') ||
+        endpoint.includes('/auth/update-password');
+
+      if ((response.status === 401 || response.status === 403) && !isAuthAction) {
         this.handleTokenExpiration();
       }
       
@@ -89,17 +97,17 @@ class ApiClient {
         return await response.blob();
       }
       
-      const data = await response.json();
+      const data = await parseApiResponse(response);
       
       // Handle token expiration globally
-      if (data.message === 'TokenExpiredError' || data.message === 'jwt expired') {
+      if (!isAuthAction && (data.message === 'TokenExpiredError' || data.message === 'jwt expired')) {
         this.handleTokenExpiration();
       }
 
       return data;
     } catch (error) {
       console.error(`API Error [${endpoint}]:`, error);
-      throw error;
+      throw new Error(formatFetchError(error));
     }
   }
 
@@ -178,7 +186,7 @@ class ApiClient {
 
     try {
       const response = await fetch(url, fetchOptions);
-      const data = await response.json();
+      const data = await parseApiResponse(response);
       
       if (data.message === 'TokenExpiredError' || data.message === 'jwt expired') {
         this.handleTokenExpiration();
@@ -187,7 +195,7 @@ class ApiClient {
       return data;
     } catch (error) {
       console.error(`Upload Error [${endpoint}]:`, error);
-      throw error;
+      throw new Error(formatFetchError(error));
     }
   }
 

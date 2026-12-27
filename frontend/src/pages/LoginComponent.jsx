@@ -35,7 +35,8 @@ const LoginComponent = () => {
                     }
                 })
                 .catch((err) => {
-                    toast.error(err || err?.message || 'Login failed');
+                    const message = typeof err === 'string' ? err : err?.message || 'Login failed. Please try again.';
+                    toast.error(message);
                     console.error(err);
                 })
                 .finally(() => {

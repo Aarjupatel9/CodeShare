@@ -81,7 +81,7 @@ export const useConfig = () => {
  * @returns {string} Backend URL
  */
 export const getBackendUrl = () => {
-    return configCache?.backend_url || '';
+    return (configCache?.backend_url || '').replace(/\/+$/, '');
 };
 
 /**
@@ -91,7 +91,7 @@ export const getBackendUrl = () => {
  * @returns {string} Backend socket URL
  */
 export const getBackendSocketUrl = () => {
-    return configCache?.backend_socket_url || '';
+    return (configCache?.backend_socket_url || '').replace(/\/+$/, '');
 };
 
 /**

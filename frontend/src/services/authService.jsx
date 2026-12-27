@@ -1,6 +1,10 @@
-import { getBackendUrl } from '../hooks/useConfig'
+import { getBackendUrl, preloadConfig } from '../hooks/useConfig'
+import { parseApiResponse, formatFetchError } from '../utils/parseApiResponse'
 
-const getBackendURL = () => getBackendUrl();
+const getBackendURL = async () => {
+    await preloadConfig();
+    return getBackendUrl();
+};
 
 class AuthService {
 
@@ -17,21 +21,20 @@ class AuthService {
                 },
                 body: JSON.stringify(requestPayload)
             };
-            fetch(getBackendURL() + "/api/auth/login", fetchPostOptions)
-                .then((response) => {
-                    return response.json();
-                })
+            getBackendURL()
+                .then((baseUrl) => fetch(baseUrl + "/api/auth/login", fetchPostOptions))
+                .then((response) => parseApiResponse(response))
                 .then((res) => {
                     if (res.success) {
                         localStorage.setItem("currentUser", JSON.stringify(res.user))
                         resolve(res);
                     } else {
-                        reject(res.message);
+                        reject(res.message || res.error || "Login failed. Please try again.");
                     }
                 })
                 .catch((e) => {
                     console.error("error : ", e);
-                    reject(e.toString());
+                    reject(formatFetchError(e, "Login failed. Please try again."));
                 });
         });
     }
@@ -59,21 +62,20 @@ class AuthService {
                 },
                 body: JSON.stringify(requestPayload)
             };
-            fetch(getBackendURL() + "/api/auth/checkUserLogInStatus", fetchPostOptions)
-                .then((response) => {
-                    return response.json();
-                })
+            getBackendURL()
+                .then((baseUrl) => fetch(baseUrl + "/api/auth/checkUserLogInStatus", fetchPostOptions))
+                .then((response) => parseApiResponse(response))
                 .then((res) => {
                     if (res.success) {
                         localStorage.setItem("currentUser", JSON.stringify(res.user))
                         resolve(res);
                     } else {
-                        reject({ type: 1, message: res.message });
+                        reject({ type: 1, message: res.message || res.error || "Session check failed." });
                     }
                 })
                 .catch((e) => {
                     console.error("error : ", e);
-                    reject({ type: 2, message: e.toString() });
+                    reject({ type: 2, message: formatFetchError(e, "Unable to verify session.") });
                 });
         });
     }
@@ -91,20 +93,19 @@ class AuthService {
                 },
                 body: JSON.stringify(requestPayload)
             };
-            fetch(getBackendURL() + "/api/auth/register", fetchPostOptions)
-                .then((response) => {
-                    return response.json();
-                })
+            getBackendURL()
+                .then((baseUrl) => fetch(baseUrl + "/api/auth/register", fetchPostOptions))
+                .then((response) => parseApiResponse(response))
                 .then((res) => {
                     if (res.success) {
                         resolve(res);
                     } else {
-                        reject(res.message);
+                        reject(res.message || res.error || "Registration failed. Please try again.");
                     }
                 })
                 .catch((e) => {
                     console.error("error : ", e);
-                    reject(e.toString());
+                    reject(formatFetchError(e, "Registration failed. Please try again."));
                 });
         });
     }
@@ -124,8 +125,9 @@ class AuthService {
                         "Access-Control-Allow-Headers": "Content-Type,Authorization",
                     }
                 };
-                fetch(getBackendURL() + "/api/auth/logout", fetchPostOptions)
-                    .then((response) => response.json())
+                getBackendURL()
+                    .then((baseUrl) => fetch(baseUrl + "/api/auth/logout", fetchPostOptions))
+                    .then((response) => parseApiResponse(response))
                     .then((res) => {
                         localStorage.removeItem("currentUser");
                         resolve(res);
